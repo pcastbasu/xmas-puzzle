@@ -51,8 +51,11 @@
   .starletter { animation: starglow 1.2s ease both; }
   @keyframes starglow { 0% { fill: #fff4ec; } 50% { fill: #ffd54a; filter: drop-shadow(0 0 6px #ffd54a); } 100% { fill: #ffe27a; filter: drop-shadow(0 0 3px #ffcf33); } }
   #music { position: fixed; right: 12px; bottom: 12px; z-index: 50; background:#fff; border-radius: 12px; padding: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
+  #music.hidden { position: fixed; left: -9999px; right: auto; }
+  #music .mhint { font-size: 12px; text-align: center; padding: 4px 2px 0; color: #555; max-width: 240px; }
+  #music.playing .mhint { display: none; }
   #music iframe { display:block; border-radius: 8px; width: 240px; height: 135px; }
-  #music button { position:absolute; top:-10px; left:-10px; width: 26px; height: 26px; border-radius: 50%; border: none; background:#111; color:#fff; cursor:pointer; font-size: 15px; line-height: 1; }
+  #music .mclose { position:absolute; top:-10px; left:-10px; width: 26px; height: 26px; border-radius: 50%; border: none; background:#111; color:#fff; cursor:pointer; font-size: 15px; line-height: 1; }
   #board.fade { animation: fade .8s ease; }
   @keyframes fade { 0% { opacity: .1 } 100% { opacity: 1 } }
   /* ---- decode stage (Minute-Cryptic-inspired) ---- */
@@ -217,7 +220,7 @@ if (PHOTOS.length) {
 }
 
 const DEMO = /*DEMO*/false;
-const N = 9, C = 60, W = N * C, KEY = 'isabel-puzzle-v4' + (DEMO ? '-demo' : '');
+const N = 9, C = 60, W = N * C, KEY = 'isabel-puzzle-v6' + (DEMO ? '-demo' : '');
 const PRINT = location.hash === '#print';
 const sol = JSON.parse(atob(DATA.s).split('').map((ch, i) => String.fromCharCode(ch.charCodeAt(0) ^ (7 + i % 5))).join(''));
 const dots = DATA.d, owner = DATA.o;
@@ -657,7 +660,7 @@ function drawFold() {
   outline(st.keys()).forEach(([p, q]) => el('line', { x1: p[0], y1: p[1], x2: q[0], y2: q[1], stroke: '#5a1612', 'stroke-width': 2, 'stroke-linecap': 'round' }));
   // letters on whole cells
   let li = 0;
-  const wholes = [...cells].filter(([, items]) => items.length === 4 && new Set(items.map(i => pk(fcell(i.top.o)) + '|' + i.top.T.join())).size === 1)
+  const wholes = !(fShowDesigned || S.solved[0]) ? [] : [...cells].filter(([, items]) => items.length === 4 && new Set(items.map(i => pk(fcell(i.top.o)) + '|' + i.top.T.join())).size === 1)
     .map(([c, items]) => [c.split(',').map(Number), items[0].top]).sort((A, B) => A[0][1] - B[0][1] || A[0][0] - B[0][0]);
   for (const [[cx, cy], top] of wholes) {
     const T = top.T, det = T[0] * T[3] - T[1] * T[2], oc = fcell(top.o), L = FD.letters[`${oc[0]},${oc[1]},${det > 0 ? 'f' : 'b'}`];
@@ -711,8 +714,7 @@ function foldUp() {
   const pv = fpreview; fdrag = null; fpreview = null;
   if (pv && pv.st) {
     const before = snap(); S.fold = S.fold.concat([[pv.ln[0], pv.ln[1], pv.s]]); commit(before); save();
-    if (fcorrect(pv.st)) return foldWin();
-    if (fsolved(pv.st)) { render(); return msg('Right shape, but the letters on top don\'t spell anything yet. Try another way! 🤔', 'bad', 6000); }
+    if (fsolved(pv.st)) return foldWin();
   }
   render();
 }
@@ -722,13 +724,27 @@ function foldWin() {
   playYellow();
   setTimeout(() => { fShowDesigned = false; goStage(1, true); msg('Now find the galaxies 🌌', 'good', 6000); }, 6500);
 }
-function playYellow() {
+let ytPlayer = null, ytReady = false, ytWant = false;
+function ytSetup() {
   if (document.getElementById('music')) return;
-  const box = document.createElement('div'); box.id = 'music';
-  box.innerHTML = '<button aria-label="Close" onclick="this.parentNode.remove()">×</button>' +
-    '<iframe width="240" height="135" src="https://www.youtube-nocookie.com/embed/' + CONFIG.songId + '?autoplay=1&start=' + (CONFIG.songStart || 0) + '" title="Yellow" frameborder="0" allow="autoplay; encrypted-media" allowfullscreen></iframe>';
+  const box = document.createElement('div'); box.id = 'music'; box.className = 'hidden';
+  box.innerHTML = '<button class="mclose" aria-label="Close">×</button><div id="ytp"></div><div class="mhint">Tap the video if the music doesn\'t start 🎵</div>';
+  box.querySelector('.mclose').onclick = () => { try { ytPlayer && ytPlayer.stopVideo(); } catch (e) {} box.remove(); };
   document.body.append(box);
+  window.onYouTubeIframeAPIReady = () => {
+    ytPlayer = new YT.Player('ytp', { width: 240, height: 135, videoId: CONFIG.songId,
+      playerVars: { start: CONFIG.songStart || 0, playsinline: 1, rel: 0 },
+      events: { onReady: () => { ytReady = true; if (ytWant) ytPlay(); },
+                onStateChange: e => { if (e.data === 1) box.classList.add('playing'); } } });
+  };
+  const sc = document.createElement('script'); sc.src = 'https://www.youtube.com/iframe_api'; document.head.append(sc);
 }
+function ytPlay() { try { ytPlayer.unMute(); ytPlayer.setVolume(100); ytPlayer.playVideo(); } catch (e) {} }
+function playYellow() {
+  ytSetup(); const box = document.getElementById('music'); box.classList.remove('hidden'); ytWant = true;
+  if (ytReady) ytPlay();
+}
+if (!S.solved[0]) setTimeout(ytSetup, 0);
 
 // ---------------- decode stage ----------------
 const CLUE = plain(CONFIG.clue).slice(0, 81);
