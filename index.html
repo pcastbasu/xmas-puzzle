@@ -71,6 +71,9 @@
   @keyframes fadein { from { opacity: 0; } }
   #board .wallsfade { animation: wfade 1.8s ease .3s forwards; }
   @keyframes wfade { to { opacity: 0; } }
+  .restartwrap { text-align: center; margin: -4px 0 10px; }
+  #restartall { font-family: "Nunito", sans-serif; font-size: 13px; font-weight: 700; color: #7a2a24; background: rgba(255,255,255,.85); border: 1px solid #e6c9c4; border-radius: 999px; padding: 5px 14px; cursor: pointer; }
+  #restartall.sure { background: #c8362f; color: #fff; border-color: #c8362f; }
   #start { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; background: rgba(255,248,240,.55); -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); transition: opacity .9s ease; }
   #start.gone { opacity: 0; pointer-events: none; }
   #start .startcard { background: #fff; border-radius: 22px; padding: 28px 30px 26px; text-align: center; box-shadow: 0 14px 50px rgba(120,20,20,.25); max-width: 86vw; animation: pop .7s ease; }
@@ -200,6 +203,7 @@
     <button class="stage" id="st2">3 · Killer sudoku</button>
     <button class="stage" id="st3">4 · Decode</button>
   </div>
+  <div class="restartwrap"><button id="restartall">↺ Start over</button></div>
 
   <div class="layout">
     <div class="play">
@@ -227,8 +231,6 @@ const CONFIG = {
   clue: "Shaky, scared, and drained of energy, they never come on walks with us (5)",   // max 81 characters
   answer: "CARDS",
   songId: "yKNxeF4KMsY",
-  // played in order after the first song, then loops: Chasing Cars, Somewhere Only We Know, Fix You, Use Somebody, The Scientist, How To Save A Life, Photograph, Paradise, Viva La Vida
-  playlist: ["GemKqzILV4w", "Oextk-If8HQ", "k4V3Mo61fJM", "gnhXHvRoUd0", "RB-RcX5DS5A", "cjVQ36NhbMk", "nSDgHBxUbVQ", "1G4isv_Fylg", "dvgZkm1xWPE"],        // YouTube id of the song that plays after the fold (Coldplay – Yellow)
   songStart: 0,                 // seconds into the video to start
   definition: "they never come on walks with us",   // part of the clue to underline after the first hint (optional)
   hints: [                                          // revealed one at a time
@@ -772,7 +774,7 @@ function ytSetup() {
   document.body.append(box);
   window.onYouTubeIframeAPIReady = () => {
     ytPlayer = new YT.Player('ytp', { width: 240, height: 135, videoId: CONFIG.songId,
-      playerVars: { start: CONFIG.songStart || 0, playsinline: 1, rel: 0, playlist: (CONFIG.playlist || []).join(','), loop: 1 },
+      playerVars: { start: CONFIG.songStart || 0, playsinline: 1, rel: 0 },
       events: { onReady: () => { ytReady = true; if (ytWant) ytPlay(); },
                 onStateChange: e => { if (e.data === 1) box.classList.add('playing'); }, onError: () => { try { ytPlayer.nextVideo(); } catch (e) {} } } });
   };
@@ -785,12 +787,21 @@ function playYellow() {
 }
 setTimeout(ytSetup, 0);
 (() => {
+  const b = document.getElementById('restartall'); let armed = null;
+  b.onclick = () => {
+    if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'Lose all progress? Tap again'; armed = setTimeout(() => { b.classList.remove('sure'); b.textContent = '↺ Start over'; }, 4000); return; }
+    clearTimeout(armed); try { ytPlayer && ytPlayer.stopVideo(); } catch (e) {}
+    try { localStorage.removeItem(KEY); } catch (e) {}
+    S = fresh(); location.reload();
+  };
+})();
+(() => {
   const st = document.getElementById('start');
   if (DEMO || PRINT) { st.remove(); return; }
   document.getElementById('starttitle').textContent = CONFIG.startTitle;
   const b = document.getElementById('startbtn');
   b.textContent = (S.fold && S.fold.length) || S.solved[0] ? CONFIG.continueButton : CONFIG.startButton;
-  b.onclick = () => { playYellow(); st.classList.add('gone'); setTimeout(() => st.remove(), 1000); };
+  b.onclick = () => { if (!(S.fold && S.fold.length) && !S.solved[0]) { S.t0 = Date.now(); save(); tick(); } playYellow(); st.classList.add('gone'); setTimeout(() => st.remove(), 1000); };
 })();
 
 // ---------------- sudoku hint engine ----------------
