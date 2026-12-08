@@ -57,6 +57,28 @@
   #music iframe { display:block; border-radius: 8px; width: 240px; height: 135px; }
   #music .mclose { position:absolute; top:-10px; left:-10px; width: 26px; height: 26px; border-radius: 50%; border: none; background:#111; color:#fff; cursor:pointer; font-size: 15px; line-height: 1; }
   #board.fade { animation: fade .8s ease; }
+  #board.tout { animation: tout .7s ease forwards; }
+  @keyframes tout { to { opacity: 0; filter: blur(6px); transform: scale(.97); } }
+  #board.tin { animation: tin 1.1s ease both; }
+  @keyframes tin { from { opacity: 0; filter: blur(6px); transform: scale(1.03); } }
+  .rin { animation: rin .8s ease both; }
+  @keyframes rin { from { opacity: 0; transform: translateY(6px); } }
+  #board .twinkle { transform-box: fill-box; transform-origin: center; animation: twinkle .8s cubic-bezier(.3,1.6,.5,1) both; }
+  @keyframes twinkle { 0% { opacity: 0; transform: scale(0) rotate(-40deg); } 60% { opacity: 1; filter: drop-shadow(0 0 9px #ffd54a); } 100% { opacity: 1; transform: scale(1); } }
+  #board .drawin line { stroke-dasharray: 600; stroke-dashoffset: 600; animation: draw 1.6s ease forwards; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  #board .fadein { animation: fadein 1.2s ease both; }
+  @keyframes fadein { from { opacity: 0; } }
+  #board .wallsfade { animation: wfade 1.8s ease .3s forwards; }
+  @keyframes wfade { to { opacity: 0; } }
+  #start { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; background: rgba(255,248,240,.55); -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); transition: opacity .9s ease; }
+  #start.gone { opacity: 0; pointer-events: none; }
+  #start .startcard { background: #fff; border-radius: 22px; padding: 28px 30px 26px; text-align: center; box-shadow: 0 14px 50px rgba(120,20,20,.25); max-width: 86vw; animation: pop .7s ease; }
+  #start h2 { font-family: "Mountains of Christmas", cursive; color: #b3261e; font-size: 44px; margin: 0 0 6px; }
+  #start p { font-family: "Nunito", sans-serif; color: #2f6b3a; margin: 0 0 18px; font-size: 16px; }
+  #start button { font-family: "Nunito", sans-serif; font-weight: 800; font-size: 20px; color: #fff; background: #c8362f; border: none; border-radius: 999px; padding: 14px 34px; cursor: pointer; box-shadow: 0 6px 0 #8e1f19; animation: breathe 2.4s ease-in-out infinite; }
+  #start button:active { transform: translateY(3px); box-shadow: 0 3px 0 #8e1f19; }
+  @keyframes breathe { 50% { transform: scale(1.05); } }
   @keyframes fade { 0% { opacity: .1 } 100% { opacity: 1 } }
   /* ---- decode stage (Minute-Cryptic-inspired) ---- */
   .decode { display:none; margin-top: 12px; background:#b9d3fa; border-radius: 16px; padding: 14px 12px 12px; font-family: "Nunito", "Avenir Next", -apple-system, sans-serif; }
@@ -162,6 +184,7 @@
 </style>
 </head>
 <body>
+<div id="start"><div class="startcard"><h2 id="starttitle"></h2><p>Turn your sound on 🎧</p><button id="startbtn"></button></div></div>
 <div class="bg" id="bg"></div>
 <div class="side-deco left"></div><div class="side-deco right"></div>
 <div class="garland"></div>
@@ -197,10 +220,15 @@
 // ======================= EDIT ME =======================
 const CONFIG = {
   title: "Christmas Puzzle Time!",
+  startTitle: "Ready? 🎄",
+  startButton: "Let's begin ✨",
+  continueButton: "Carry on ✨",
   intro: "A little chain of puzzles with a secret at the end. Hope you enjoy it my lovely <3",
   clue: "Shaky, scared, and drained of energy, they never come on walks with us (5)",   // max 81 characters
   answer: "CARDS",
-  songId: "yKNxeF4KMsY",        // YouTube id of the song that plays after the fold (Coldplay – Yellow)
+  songId: "yKNxeF4KMsY",
+  // played in order after the first song, then loops: Chasing Cars, Somewhere Only We Know, Fix You, Use Somebody, The Scientist, How To Save A Life, Photograph, Paradise, Viva La Vida
+  playlist: ["GemKqzILV4w", "Oextk-If8HQ", "k4V3Mo61fJM", "gnhXHvRoUd0", "RB-RcX5DS5A", "cjVQ36NhbMk", "nSDgHBxUbVQ", "1G4isv_Fylg", "dvgZkm1xWPE"],        // YouTube id of the song that plays after the fold (Coldplay – Yellow)
   songStart: 0,                 // seconds into the video to start
   definition: "they never come on walks with us",   // part of the clue to underline after the first hint (optional)
   hints: [                                          // revealed one at a time
@@ -267,7 +295,8 @@ const galaxiesCorrect = () => edges.every(k => !!S.walls[k] === isSolWall(k));
 const sudokuCorrect = () => sol.every((row, r) => row.every((v, c) => S.digits[key(r, c)] === v));
 
 // ---------------- svg helpers ----------------
-function el(tag, a, p) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); (p || board).appendChild(e); return e; }
+let ELP = null;
+function el(tag, a, p) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); (p || ELP || board).appendChild(e); return e; }
 function txt(x, y, s, a, p) { const t = el('text', Object.assign({ x, y, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, a), p); t.textContent = s; return t; }
 const XMAS = ['#f7d4d2', '#d3ead2', '#f9ecc0', '#d9e7f4', '#efe2d3'];   // pastel red, green, gold, icy blue, cream
 const GCOL = (() => {
@@ -336,10 +365,11 @@ function drawGalaxies() {
   }
   for (const k in S.walls) if (S.walls[k]) { const [x1, y1, x2, y2] = edgeXY(k); el('line', { x1, y1, x2, y2, stroke: '#000', 'stroke-width': 7, 'stroke-linecap': 'round' }); }
   el('rect', { x: 0, y: 0, width: W, height: W, fill: 'none', stroke: '#000', 'stroke-width': 9 });
-  dots.forEach(d => {
+  dots.forEach((d, i) => {
     const x = d.p[1] * C / 2, y = d.p[0] * C / 2;
-    el('circle', { cx: x, cy: y, r: 14, fill: '#fff', stroke: '#000', 'stroke-width': 3.2 });
-    txt(x, y + 1, d.s, { 'font-size': 12.5, 'font-weight': 700, fill: '#000' });
+    const g = el('g', TR === 'stars' ? { class: 'twinkle', style: `animation-delay:${0.5 + i * 0.12}s` } : {});
+    el('circle', { cx: x, cy: y, r: 14, fill: '#fff', stroke: '#000', 'stroke-width': 3.2 }, g);
+    txt(x, y + 1, d.s, { 'font-size': 12.5, 'font-weight': 700, fill: '#000' }, g);
   });
 }
 
@@ -351,7 +381,9 @@ function drawSudoku() {
   }
   sel.forEach(k => { const [r, c] = k.split(',').map(Number); el('rect', { x: c * C, y: r * C, width: C, height: C, fill: '#ffd84d', opacity: .55 }); });
   if (S.stage === 3) { const dc = decodeCell(); if (dc) el('rect', { x: dc[1] * C, y: dc[0] * C, width: C, height: C, fill: '#ecd3fb' }); }
-  gridLines('#bdbdbd', true);
+  const morph = TR === 'morph' && S.stage === 2;
+  ELP = el('g', morph ? { class: 'drawin' } : {}); gridLines('#bdbdbd', true); ELP = null;
+  ELP = el('g', morph ? { class: 'fadein', style: 'animation-delay:.6s' } : {});
   // cages as dashed inset outlines (SudokuPad style)
   const d = 5, same = (r, c, g) => r >= 0 && c >= 0 && r < N && c < N && owner[r][c] === g;
   for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
@@ -364,6 +396,8 @@ function drawSudoku() {
     if (L) seg(x0 + d, y0 + off(U, same(r - 1, c - 1, g)), x0 + d, y1 - off(D, same(r + 1, c - 1, g)));
     if (R) seg(x1 - d, y0 + off(U, same(r - 1, c + 1, g)), x1 - d, y1 - off(D, same(r + 1, c + 1, g)));
   }
+  ELP = null;
+  if (morph) { const wg = el('g', { class: 'wallsfade' }); for (const k in S.walls) if (S.walls[k]) { const [x1, y1, x2, y2] = edgeXY(k); el('line', { x1, y1, x2, y2, stroke: '#000', 'stroke-width': 7, 'stroke-linecap': 'round' }, wg); } }
   el('rect', { x: 0, y: 0, width: W, height: W, fill: 'none', stroke: '#111', 'stroke-width': 4 });
   const bad = conflicts();
   dots.forEach(dd => {
@@ -409,6 +443,7 @@ function buildToolbar() {
       tbtn('<span style="display:inline-block;width:16px;height:16px;background:#4de04d;border-radius:3px"></span>', 'Green highlighter', gTool === 'green', set('green')),
       tbtn('<svg width="18" height="18" viewBox="0 0 24 24"><path d="M16 3l5 5-11 11H5v-5z M3 21h18" fill="none" stroke="#222" stroke-width="2"/></svg>', 'Eraser', gTool === 'erase', set('erase'))));
   }
+  if (S.stage === 2 && !S.solved[2]) tb.append(group(tbtn('💡 Hint', 'Point me to the next logical step', false, hint)));
   if (S.stage !== 3) tb.append(group(tbtn('Restart stage', 'Clear this stage', false, () => {
     const b = snap();
     if (S.stage === 0) { S.fold = []; } else if (S.stage === 1) { S.walls = {}; S.xs = {}; S.green = {}; } else { S.digits = {}; S.corner = {}; S.centre = {}; S.colour = {}; }
@@ -444,21 +479,25 @@ let msgTimer = null;
 function msg(t, cls, ms) { const m = document.getElementById('msg'); m.textContent = t; m.className = 'msg ' + (cls || ''); clearTimeout(msgTimer); if (ms) msgTimer = setTimeout(() => m.textContent = '', ms); }
 
 // ---------------- stage flow ----------------
+let TR = null, TRtimer = null;
 function goStage(i, animate) {
   if (i > 0 && !S.solved[i - 1]) return;
-  S.stage = i; sel.clear(); save(); render();
-  if (animate) { board.classList.remove('fade'); void board.offsetWidth; board.classList.add('fade'); }
+  TR = animate === true ? 'soft' : (animate || null); clearTimeout(TRtimer); TRtimer = setTimeout(() => { TR = null; }, 2600);
+  S.stage = i; sel.clear(); save();
+  board.classList.remove('fade', 'tout', 'tin'); render();
+  if (TR && TR !== 'morph') { void board.offsetWidth; board.classList.add('tin'); }
+  const ru = document.getElementById('rules'); ru.classList.remove('rin'); void ru.offsetWidth; ru.classList.add('rin');
 }
 [0, 1, 2, 3].forEach(i => document.getElementById('st' + i).onclick = () => goStage(i, true));
 function afterChange() {
   if (S.stage === 1 && !S.solved[1] && galaxiesCorrect()) {
     S.solved[1] = true; save(); render();
     msg(`All ${dots.length} galaxies found! ✨ On to the sudoku…`, 'good');
-    setTimeout(() => { goStage(2, true); msg('Each galaxy is now a killer cage.', 'good', 4000); }, 1900);
+    setTimeout(() => { goStage(2, 'morph'); msg('Each galaxy is now a killer cage.', 'good', 4000); }, 1900);
   } else if (S.stage === 2 && !S.solved[2] && sudokuCorrect()) {
     S.solved[2] = true; sel.clear(); save(); render();
     msg('Sudoku solved! 🎉 Now for the letters…', 'good');
-    setTimeout(() => { goStage(3, true); msg('Decode the letters beside each row →', 'good', 5000); }, 1900);
+    setTimeout(() => { goStage(3, 'soft'); msg('Decode the letters beside each row →', 'good', 5000); }, 1900);
   }
 }
 
@@ -721,8 +760,8 @@ function foldUp() {
 function foldWin() {
   S.solved[0] = true; save(); fShowDesigned = true; render();
   msg('✨ Look at the stars ✨', 'good');
-  playYellow();
-  setTimeout(() => { fShowDesigned = false; goStage(1, true); msg('Now find the galaxies 🌌', 'good', 6000); }, 6500);
+  setTimeout(() => { board.classList.add('tout'); }, 4200);
+  setTimeout(() => { fShowDesigned = false; goStage(1, 'stars'); msg('Now find the galaxies 🌌', 'good', 6000); }, 4900);
 }
 let ytPlayer = null, ytReady = false, ytWant = false;
 function ytSetup() {
@@ -733,9 +772,9 @@ function ytSetup() {
   document.body.append(box);
   window.onYouTubeIframeAPIReady = () => {
     ytPlayer = new YT.Player('ytp', { width: 240, height: 135, videoId: CONFIG.songId,
-      playerVars: { start: CONFIG.songStart || 0, playsinline: 1, rel: 0 },
+      playerVars: { start: CONFIG.songStart || 0, playsinline: 1, rel: 0, playlist: (CONFIG.playlist || []).join(','), loop: 1 },
       events: { onReady: () => { ytReady = true; if (ytWant) ytPlay(); },
-                onStateChange: e => { if (e.data === 1) box.classList.add('playing'); } } });
+                onStateChange: e => { if (e.data === 1) box.classList.add('playing'); }, onError: () => { try { ytPlayer.nextVideo(); } catch (e) {} } } });
   };
   const sc = document.createElement('script'); sc.src = 'https://www.youtube.com/iframe_api'; document.head.append(sc);
 }
@@ -744,7 +783,139 @@ function playYellow() {
   ytSetup(); const box = document.getElementById('music'); box.classList.remove('hidden'); ytWant = true;
   if (ytReady) ytPlay();
 }
-if (!S.solved[0]) setTimeout(ytSetup, 0);
+setTimeout(ytSetup, 0);
+(() => {
+  const st = document.getElementById('start');
+  if (DEMO || PRINT) { st.remove(); return; }
+  document.getElementById('starttitle').textContent = CONFIG.startTitle;
+  const b = document.getElementById('startbtn');
+  b.textContent = (S.fold && S.fold.length) || S.solved[0] ? CONFIG.continueButton : CONFIG.startButton;
+  b.onclick = () => { playYellow(); st.classList.add('gone'); setTimeout(() => st.remove(), 1000); };
+})();
+
+// ---------------- sudoku hint engine ----------------
+const HCAGES = dots.map(() => []); for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) HCAGES[owner[r][c]].push(r * 9 + c);
+const HSUM = dots.map(d => d.s);
+const HHOUSES = []; for (let i = 0; i < 9; i++) {
+  HHOUSES.push({ cells: [...Array(9)].map((_, c) => i * 9 + c), name: 'row ' + (i + 1) });
+  HHOUSES.push({ cells: [...Array(9)].map((_, r) => r * 9 + i), name: 'column ' + (i + 1) });
+  HHOUSES.push({ cells: [...Array(9)].map((_, j) => (3 * Math.floor(i / 3) + Math.floor(j / 3)) * 9 + 3 * (i % 3) + j % 3), name: 'box ' + (i + 1) });
+}
+const HBIG = HHOUSES.map(h => ({ cells: h.cells, total: 45, name: h.name }));
+for (const k of [2, 3]) for (let i = 0; i + k <= 9; i++) {
+  const rows = [], cols = []; for (let a = i; a < i + k; a++) for (let b = 0; b < 9; b++) { rows.push(a * 9 + b); cols.push(b * 9 + a); }
+  HBIG.push({ cells: rows, total: 45 * k, name: `rows ${i + 1}–${i + k}` }, { cells: cols, total: 45 * k, name: `columns ${i + 1}–${i + k}` });
+}
+const HPEERS = [...Array(81)].map((_, x) => {
+  const r = Math.floor(x / 9), c = x % 9, p = new Set();
+  for (const h of HHOUSES) if (h.cells.includes(x)) h.cells.forEach(y => p.add(y));
+  HCAGES[owner[r][c]].forEach(y => p.add(y));
+  for (const [dr, dc] of [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]]) { const R = r + dr, Cc = c + dc; if (R >= 0 && R < 9 && Cc >= 0 && Cc < 9) p.add(R * 9 + Cc); }
+  p.delete(x); return [...p];
+});
+const hname = x => `R${Math.floor(x / 9) + 1}C${x % 9 + 1}`;
+function hComboOk(sets, s) {
+  const n = sets.length, ok = sets.map(() => 0);
+  for (let i = 0; i < n; i++) {
+    const others = sets.filter((_, j) => j !== i).sort((a, b) => pc(a) - pc(b)), memo = new Map();
+    const feas = (k, used, rem) => {
+      if (k === others.length) return rem === 0;
+      const key = k * 1e6 + used * 100 + rem; if (memo.has(key)) return memo.get(key);
+      let r = false;
+      for (let v = 1; v <= 9 && v <= rem; v++) if (others[k] >> v & 1 && !(used >> v & 1) && feas(k + 1, used | 1 << v, rem - v)) { r = true; break; }
+      memo.set(key, r); return r;
+    };
+    for (let v = 1; v <= 9; v++) if (sets[i] >> v & 1 && v <= s && feas(0, 1 << v, s - v)) ok[i] |= 1 << v;
+  }
+  return ok;
+}
+const pc = m => { let n = 0; while (m) { n += m & 1; m >>= 1; } return n; };
+const only = m => { for (let v = 1; v <= 9; v++) if (m === 1 << v) return v; return 0; };
+function hintFind() {
+  const cand = Array(81).fill(1022), placed = Array(81).fill(false);
+  for (let x = 0; x < 81; x++) { const v = +S.digits[key(Math.floor(x / 9), x % 9)]; if (v) { cand[x] = 1 << v; placed[x] = true; } }
+  let tier = 1, region = null;
+  const elim = () => { let ch = true; while (ch) { ch = false; for (let x = 0; x < 81; x++) { const v = only(cand[x]); if (!v) continue; for (const y of HPEERS[x]) if (cand[y] & 1 << v && y !== x) { cand[y] &= ~(1 << v); ch = true; } } } };
+  const find = () => {
+    for (let x = 0; x < 81; x++) if (!placed[x] && only(cand[x])) return { x, v: only(cand[x]), how: 'naked' };
+    for (const h of HHOUSES) for (let v = 1; v <= 9; v++) {
+      const w = h.cells.filter(x => cand[x] >> v & 1);
+      if (w.length === 1 && !placed[w[0]]) return { x: w[0], v, how: 'hidden', house: h.name };
+    }
+    return null;
+  };
+  const cagePass = () => { let ch = false; HCAGES.forEach((cells, i) => { const ok = hComboOk(cells.map(x => cand[x]), HSUM[i]); cells.forEach((x, j) => { if (ok[j] !== cand[x]) { cand[x] = ok[j]; ch = true; region = region || null; } }); }); return ch; };
+  const r45Pass = () => {
+    for (const B of HBIG) {
+      const inS = new Set(B.cells); let inside = 0, cover = 0; const inn = [], out = [];
+      HCAGES.forEach((cc, i) => { const ins = cc.filter(x => inS.has(x)); if (!ins.length) return; if (ins.length === cc.length) inside += HSUM[i]; else { inn.push(...ins); out.push(...cc.filter(x => !inS.has(x))); cover += HSUM[i]; } });
+      for (const [g, t] of [[inn, B.total - inside], [out, cover + inside - B.total]]) {
+        if (g.length < 1 || g.length > 2) continue;
+        const ok = g.map(() => 0);
+        if (g.length === 1) { if (cand[g[0]] >> t & 1 && t <= 9 && t >= 1) ok[0] = 1 << t; }
+        else for (let a = 1; a <= 9; a++) for (let b = 1; b <= 9; b++) if (a + b === t && cand[g[0]] >> a & 1 && cand[g[1]] >> b & 1 && !(a === b && HPEERS[g[0]].includes(g[1]))) { ok[0] |= 1 << a; ok[1] |= 1 << b; }
+        if (g.some((x, i) => ok[i] !== cand[x])) { g.forEach((x, i) => cand[x] = ok[i]); region = B.name; return true; }
+      }
+    }
+    return false;
+  };
+  const advPass = () => {
+    const groups = HHOUSES.map(h => [h.cells, 1022]).concat(HCAGES.map((cells, i) => {
+      let must = 1022, any = false; const un = cells.reduce((m, x) => m | cand[x], 0);
+      const rec = (start, k, sum, m) => { if (k === cells.length) { if (sum === HSUM[i]) { must &= m; any = true; } return; } for (let v = start; v <= 9; v++) if (un >> v & 1) rec(v + 1, k + 1, sum + v, m | 1 << v); };
+      rec(1, 0, 0, 0); return [cells, any ? must : 0];
+    }));
+    for (const [A, must] of groups) for (let v = 1; v <= 9; v++) {
+      if (!(must >> v & 1)) continue;
+      const w = A.filter(x => cand[x] >> v & 1); if (!w.length) continue;
+      let common = new Set(HPEERS[w[0]]); for (const x of w.slice(1)) { const p = new Set(HPEERS[x]); common = new Set([...common].filter(y => p.has(y))); }
+      let ch = false; for (const y of common) if (!w.includes(y) && cand[y] >> v & 1) { cand[y] &= ~(1 << v); ch = true; }
+      if (ch) return true;
+    }
+    for (const h of HHOUSES) {
+      const un = h.cells.filter(x => pc(cand[x]) > 1);
+      for (let i = 0; i < un.length; i++) for (let j = i + 1; j < un.length; j++) {
+        const u = cand[un[i]] | cand[un[j]];
+        if (pc(u) === 2) { let ch = false; for (const y of un) if (y !== un[i] && y !== un[j] && cand[y] & u) { cand[y] &= ~u; ch = true; } if (ch) return true; }
+        for (let k = j + 1; k < un.length; k++) { const u3 = u | cand[un[k]]; if (pc(u3) === 3) { let ch = false; for (const y of un) if (![un[i], un[j], un[k]].includes(y) && cand[y] & u3) { cand[y] &= ~u3; ch = true; } if (ch) return true; } }
+      }
+    }
+    return false;
+  };
+  for (let guard = 0; guard < 400; guard++) {
+    elim();
+    const f = find(); if (f) return Object.assign(f, { tier, region });
+    if (cagePass()) { tier = Math.max(tier, 2); continue; }
+    if (r45Pass()) { tier = Math.max(tier, 3); continue; }
+    if (advPass()) { tier = Math.max(tier, 4); continue; }
+    return null;
+  }
+  return null;
+}
+let hintState = null;
+function hint() {
+  const sig = JSON.stringify(S.digits);
+  if (!hintState || hintState.sig !== sig) hintState = { sig, level: 0, h: null };
+  const wrong = Object.keys(S.digits).filter(k => { const [r, c] = k.split(',').map(Number); return +S.digits[k] !== sol[r][c]; });
+  if (wrong.length) {
+    if (hintState.level === 0) { hintState.level = 1; return msg('Hmm, something isn\'t quite right: one of your digits doesn\'t belong. Press Hint again to see where.', 'bad'); }
+    sel.clear(); sel.add(wrong[0]); render(); return msg('This digit isn\'t right 👀', 'bad');
+  }
+  if (!hintState.h) hintState.h = hintFind();
+  const h = hintState.h;
+  if (!h) return msg('Try any cell you like, you\'re nearly there!', 'good');
+  sel.clear(); sel.add(key(Math.floor(h.x / 9), h.x % 9)); render();
+  const where = hname(h.x), cs = HSUM[owner[Math.floor(h.x / 9)][h.x % 9]];
+  const why = h.how === 'hidden' && h.tier === 1 ? `There's only one place left for ${h.v === 8 ? 'an' : 'a'} ${h.v} in ${h.house}.`
+    : h.tier === 1 ? `${where} can only be one digit: check its row, column, box, cage and knight's moves.`
+    : h.tier === 2 ? `Think about which digits the cages around here can use (the ${cs} cage, for example). An 8-cell cage is just missing one digit: 45 minus its sum.`
+    : h.tier === 3 ? `Use the 45 rule${h.region ? ' on ' + h.region : ''}: every row, column and box adds up to 45, so whatever the cages don't cover must make up the difference.`
+    : `This one's trickier: look for a digit that a cage, row or box must contain, but that can only go in a few cells. Every cell those all "see" can't have that digit.`;
+  hintState.level++;
+  if (hintState.level === 1) return msg(`💡 Look at ${where}. (Press Hint again for why.)`, 'good');
+  if (hintState.level === 2) return msg(`💡 ${why} (Press Hint again to reveal the digit.)`, 'good');
+  return msg(`💡 ${where} is ${h.v === 8 ? 'an' : 'a'} ${h.v}.`, 'good');
+}
 
 // ---------------- decode stage ----------------
 const CLUE = plain(CONFIG.clue).slice(0, 81);
